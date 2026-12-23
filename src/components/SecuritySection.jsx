@@ -2,8 +2,8 @@ import React, { useRef, useState, useEffect, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, MeshWobbleMaterial } from '@react-three/drei';
 import { motion } from 'framer-motion';
-import { Shield, Lock, Key, CheckCircle, AlertTriangle, EyeOff, Layers } from 'lucide-react';
-import * as THREE from 'three';
+import { Shield, Lock, EyeOff, Layers } from 'lucide-react';
+import ErrorBoundary from './ErrorBoundary';
 
 // 3D SHIELD / HOLOGRAPHIC VAULT CANVAS
 function SecurityShield3D() {
@@ -105,17 +105,19 @@ export default function SecuritySection({ onOpenVerify }) {
             className="lg:col-span-5 h-[400px] w-full relative flex items-center justify-center"
           >
             {!isMobile ? (
-              <Suspense fallback={
-                <div className="w-full h-full flex items-center justify-center glass-panel rounded-3xl">
-                  <span className="font-mono text-xs text-cyan-400">LOADING SECURITY VAULT...</span>
-                </div>
-              }>
-                <Canvas camera={{ position: [0, 0, 7.5], fov: 45 }}>
-                  <ambientLight intensity={0.8} />
-                  <pointLight position={[10, 10, 10]} intensity={2} color="#00ffcc" />
-                  <SecurityShield3D />
-                </Canvas>
-              </Suspense>
+              <ErrorBoundary label="SecuritySection Canvas" fallbackTitle="3D Security Vault Unavailable">
+                <Suspense fallback={
+                  <div className="w-full h-full flex items-center justify-center glass-panel rounded-3xl">
+                    <span className="font-mono text-xs text-cyan-400">LOADING SECURITY VAULT...</span>
+                  </div>
+                }>
+                  <Canvas camera={{ position: [0, 0, 7.5], fov: 45 }}>
+                    <ambientLight intensity={0.8} />
+                    <pointLight position={[10, 10, 10]} intensity={2} color="#00ffcc" />
+                    <SecurityShield3D />
+                  </Canvas>
+                </Suspense>
+              </ErrorBoundary>
             ) : (
               <div className="w-full h-full glass-panel rounded-3xl p-8 flex flex-col items-center justify-center">
                 <Shield className="w-24 h-24 text-cyan-400 animate-pulse mb-4" />

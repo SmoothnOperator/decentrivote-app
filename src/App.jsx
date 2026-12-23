@@ -134,6 +134,7 @@ export default function App() {
         usedNullifiers={usedNullifiers}
         usedVoterIds={usedVoterIds}
         lastUsedVoterId={lastUsedVoterId}
+        currentBlockIndex={currentBlockIndex}
       />
       
       <VerificationModal
