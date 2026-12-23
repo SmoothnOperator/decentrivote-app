@@ -1,9 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { X, ShieldCheck, Download, FileText, CheckCircle2, Globe, Lock, Printer, Copy, Check, Award, FileCode } from 'lucide-react';
+import { X, ShieldCheck, Download, CheckCircle2, Globe, Printer, Award, FileCode } from 'lucide-react';
+import { escapeHtml } from '../utils/security';
 
 export default function AuditCertificateModal({ isOpen, onClose, receiptData }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -26,11 +36,16 @@ export default function AuditCertificateModal({ isOpen, onClose, receiptData }) 
 
   // DOWNLOAD STANDALONE 1-PAGE CERTIFICATE HTML FILE
   const handleDownloadSinglePageHtml = () => {
+    const safeBlockIndex = escapeHtml(blockIndex);
+    const safeReceiptHash = escapeHtml(receiptHash);
+    const safeMerkleRoot = escapeHtml(merkleRoot);
+    const safeTimestamp = escapeHtml(timestamp);
+
     const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>DecentriVote Audit Certificate - Block #${blockIndex}</title>
+  <title>DecentriVote Audit Certificate - Block #${safeBlockIndex}</title>
   <style>
     @page { size: portrait; margin: 10mm; }
     body {
@@ -132,15 +147,15 @@ export default function AuditCertificateModal({ isOpen, onClose, receiptData }) 
     </div>
     <div class="metric-row">
       <span class="metric-label">Block Height:</span>
-      <span class="metric-val">#${blockIndex}</span>
+      <span class="metric-val">#${safeBlockIndex}</span>
     </div>
     <div class="metric-row">
       <span class="metric-label">Voter Receipt Hash:</span>
-      <span class="metric-val" style="color: #10b981;">${receiptHash}</span>
+      <span class="metric-val" style="color: #10b981;">${safeReceiptHash}</span>
     </div>
     <div class="metric-row" style="flex-direction: column; gap: 4px;">
       <span class="metric-label">Merkle Tree Root Hash:</span>
-      <span class="hash-val">${merkleRoot}</span>
+      <span class="hash-val">${safeMerkleRoot}</span>
     </div>
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
       <div class="metric-row" style="margin-bottom:0;">
@@ -153,7 +168,7 @@ export default function AuditCertificateModal({ isOpen, onClose, receiptData }) 
       </div>
     </div>
     <div class="footer-row">
-      <span>Timestamp: ${timestamp}</span>
+      <span>Timestamp: ${safeTimestamp}</span>
       <span class="footer-green">Immutable P2P Proof Valid</span>
     </div>
   </div>
@@ -161,22 +176,26 @@ export default function AuditCertificateModal({ isOpen, onClose, receiptData }) 
 </html>`;
 
     const blob = new Blob([htmlContent], { type: 'text/html' });
+    const blobUrl = URL.createObjectURL(blob);
     const element = document.createElement("a");
-    element.href = URL.createObjectURL(blob);
-    element.download = `DecentriVote_SinglePage_Certificate_Block_${blockIndex}.html`;
+    element.href = blobUrl;
+    element.download = `DecentriVote_SinglePage_Certificate_Block_${String(blockIndex).replace(/[^a-zA-Z0-9_-]/g, '')}.html`;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   };
 
   const handleDownloadJson = () => {
     const element = document.createElement("a");
     const file = new Blob([certificateJson], { type: 'application/json' });
-    element.href = URL.createObjectURL(file);
-    element.download = `DecentriVote_Audit_Log_Block_${blockIndex}.json`;
+    const blobUrl = URL.createObjectURL(file);
+    element.href = blobUrl;
+    element.download = `DecentriVote_Audit_Log_Block_${String(blockIndex).replace(/[^a-zA-Z0-9_-]/g, '')}.json`;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   };
 
   const handlePrintCertificate = () => {
@@ -184,9 +203,12 @@ export default function AuditCertificateModal({ isOpen, onClose, receiptData }) 
   };
 
   const handleCopyJson = () => {
-    navigator.clipboard.writeText(certificateJson);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (!navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(certificateJson).then(() => {
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    }).catch(() => {});
   };
 
   return (

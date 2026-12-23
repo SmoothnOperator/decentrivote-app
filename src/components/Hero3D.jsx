@@ -2,8 +2,8 @@ import React, { useRef, useState, useEffect, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, Sparkles, MeshWobbleMaterial, OrbitControls } from '@react-three/drei';
 import { motion } from 'framer-motion';
-import { ShieldCheck, ArrowRight, Lock, CheckCircle2, Key, Database, Sparkles as SparklesIcon, Cpu, Layers, BookOpen, Download } from 'lucide-react';
-import * as THREE from 'three';
+import { ShieldCheck, ArrowRight, CheckCircle2, Key, Database, Cpu } from 'lucide-react';
+import ErrorBoundary from './ErrorBoundary';
 
 // 3D INTERLOCKING BLOCKCHAIN / CRYSTAL BALLOT VAULT MESH
 function BlockchainNodeNetwork({ onOpenVote }) {
@@ -269,20 +269,22 @@ export default function Hero3D({ onOpenVote, onOpenVerify, onOpenExplorer }) {
           className="lg:col-span-5 h-[420px] sm:h-[500px] w-full relative flex items-center justify-center"
         >
           {!isMobile ? (
-            <Suspense fallback={
-              <div className="w-full h-full flex flex-col items-center justify-center gap-3 glass-panel rounded-3xl border border-cyan-500/20">
-                <div className="w-12 h-12 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                <span className="font-mono text-xs text-cyan-400 tracking-wider">LOADING 3D NODE CANVAS...</span>
-              </div>
-            }>
-              <Canvas camera={{ position: [0, 0, 7.5], fov: 45 }}>
-                <ambientLight intensity={0.8} />
-                <pointLight position={[10, 10, 10]} intensity={1.5} color="#00ffcc" />
-                <pointLight position={[-10, -10, -10]} intensity={1} color="#8b5cf6" />
-                <BlockchainNodeNetwork onOpenVote={onOpenVote} />
-                <OrbitControls enableZoom={false} autoRotate autoRotateSpeed={0.8} />
-              </Canvas>
-            </Suspense>
+            <ErrorBoundary label="Hero3D Canvas" fallbackTitle="3D Network Scene Unavailable">
+              <Suspense fallback={
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3 glass-panel rounded-3xl border border-cyan-500/20">
+                  <div className="w-12 h-12 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                  <span className="font-mono text-xs text-cyan-400 tracking-wider">LOADING 3D NODE CANVAS...</span>
+                </div>
+              }>
+                <Canvas camera={{ position: [0, 0, 7.5], fov: 45 }}>
+                  <ambientLight intensity={0.8} />
+                  <pointLight position={[10, 10, 10]} intensity={1.5} color="#00ffcc" />
+                  <pointLight position={[-10, -10, -10]} intensity={1} color="#8b5cf6" />
+                  <BlockchainNodeNetwork onOpenVote={onOpenVote} />
+                  <OrbitControls enableZoom={false} autoRotate autoRotateSpeed={0.8} />
+                </Canvas>
+              </Suspense>
+            </ErrorBoundary>
           ) : (
             <div className="w-full h-full glass-panel rounded-3xl p-8 flex flex-col items-center justify-center relative overflow-hidden">
               <div className="w-48 h-48 rounded-full border-2 border-dashed border-cyan-400/40 animate-spin flex items-center justify-center">

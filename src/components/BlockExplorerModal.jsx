@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Search, Blocks, Activity, CheckCircle2, Shield, ArrowUpRight, Database, Server, RefreshCw, Cpu, Key, FileText } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X, Search, Blocks, Activity, Database, Server, Cpu, FileText } from 'lucide-react';
 
 const INITIAL_BLOCKS = [
   {
@@ -202,7 +202,20 @@ export default function BlockExplorerModal({ isOpen, onClose }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
-                  {filteredBlocks.map((b) => (
+                  {filteredBlocks.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 px-4 text-center text-slate-400">
+                        <p className="mb-3">No blocks match &quot;{searchQuery}&quot;.</p>
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-cyan-400 hover:bg-slate-700 cursor-pointer"
+                        >
+                          Clear Search
+                        </button>
+                      </td>
+                    </tr>
+                  ) : filteredBlocks.map((b) => (
                     <tr
                       key={b.index}
                       onClick={() => setSelectedItem(b)}
@@ -233,7 +246,20 @@ export default function BlockExplorerModal({ isOpen, onClose }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
-                  {filteredTxs.map((t, idx) => (
+                  {filteredTxs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 px-4 text-center text-slate-400">
+                        <p className="mb-3">No transactions match &quot;{searchQuery}&quot;.</p>
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-cyan-400 hover:bg-slate-700 cursor-pointer"
+                        >
+                          Clear Search
+                        </button>
+                      </td>
+                    </tr>
+                  ) : filteredTxs.map((t, idx) => (
                     <tr
                       key={idx}
                       onClick={() => setSelectedItem(t)}

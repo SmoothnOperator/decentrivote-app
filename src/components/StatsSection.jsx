@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
 import { motion, useInView } from 'framer-motion';
 import { Vote, Server, Blocks, Coins, Activity, TrendingUp } from 'lucide-react';
-import * as THREE from 'three';
+import ErrorBoundary from './ErrorBoundary';
 
 // BACKGROUND SUBTLE 3D NODE-GRAPH NETWORK VISUALIZER
 function BackgroundNodeGraph() {
@@ -123,12 +123,14 @@ export default function StatsSection() {
       
       {/* 3D SUBTLE BACKGROUND CANVAS */}
       <div className="absolute inset-0 z-0 pointer-events-none opacity-40">
-        <Suspense fallback={null}>
-          <Canvas camera={{ position: [0, 0, 8], fov: 50 }}>
-            <ambientLight intensity={0.5} />
-            <BackgroundNodeGraph />
-          </Canvas>
-        </Suspense>
+        <ErrorBoundary label="StatsSection Canvas" fallbackTitle="3D Background Unavailable">
+          <Suspense fallback={null}>
+            <Canvas camera={{ position: [0, 0, 8], fov: 50 }}>
+              <ambientLight intensity={0.5} />
+              <BackgroundNodeGraph />
+            </Canvas>
+          </Suspense>
+        </ErrorBoundary>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">

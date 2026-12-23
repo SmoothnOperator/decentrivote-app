@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Key, Shield, CheckCircle2, AlertTriangle, Vote, ArrowRight, Lock, Copy, Check, RotateCcw, AlertOctagon, RefreshCw, BookOpen } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { X, Key, Shield, CheckCircle2, AlertTriangle, Vote, ArrowRight, Lock, Copy, Check, RotateCcw, AlertOctagon, RefreshCw } from 'lucide-react';
 
 const CANDIDATES = [
   { id: "CAN-01", name: "Dr. Ananya Deshmukh", party: "Bharatiya Janata Democratic Alliance (BJDA)", symbol: "🪷" },
@@ -8,6 +8,17 @@ const CANDIDATES = [
   { id: "CAN-03", name: "Aarav Sharma", party: "Aam Swaraj Manch (ASM)", symbol: "🧹" },
   { id: "CAN-04", name: "Meera Iyer", party: "Samata Lok Kranti Front (SLKF)", symbol: "🌾" }
 ];
+
+async function sha256Hex(input) {
+  if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) {
+    throw new Error('Web Crypto API (crypto.subtle) is unavailable in this browser context.');
+  }
+  const encoded = new TextEncoder().encode(input);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 export default function VotingModal({
   isOpen,
@@ -17,17 +28,32 @@ export default function VotingModal({
   onVoteSuccess,
   usedNullifiers = {},
   usedVoterIds = {},
-  lastUsedVoterId = ""
+  lastUsedVoterId = "",
+  currentBlockIndex = 892140
 }) {
   const [step, setStep] = useState(1);
   const [voterId, setVoterId] = useState("");
   const [passcode, setPasscode] = useState("");
   const [derivedNullifier, setDerivedNullifier] = useState("");
   const [selectedCandidate, setSelectedCandidate] = useState(null);
+  const [isDeriving, setIsDeriving] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receiptHash, setReceiptHash] = useState("");
   const [copied, setCopied] = useState(false);
   const [doubleVoteError, setDoubleVoteError] = useState(null);
+  const [cryptoError, setCryptoError] = useState(null);
+  const castTimerRef = useRef(null);
+  const copyTimerRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (castTimerRef.current) clearTimeout(castTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Initialize fresh random voter ID on open
   useEffect(() => {
@@ -37,68 +63,115 @@ export default function VotingModal({
   }, [isOpen]);
 
   const resetForm = () => {
+    if (castTimerRef.current) {
+      clearTimeout(castTimerRef.current);
+      castTimerRef.current = null;
+    }
     const randomNum = Math.floor(Math.random() * 9000 + 1000);
     setVoterId(`VOTER-ALPHA-${randomNum}`);
     setPasscode(`CyberPasscode#${randomNum}`);
     setDerivedNullifier("");
     setSelectedCandidate(null);
+    setIsDeriving(false);
     setIsSubmitting(false);
     setReceiptHash("");
     setDoubleVoteError(null);
+    setCryptoError(null);
     setStep(1);
   };
 
 
   if (!isOpen) return null;
 
-  const handleGenerateCredentials = (e) => {
+  const handleGenerateCredentials = async (e) => {
     e.preventDefault();
-    if (!voterId || !passcode) return;
+    const trimmedVoterId = voterId.trim();
+    if (!trimmedVoterId || !passcode) return;
 
     setDoubleVoteError(null);
-    const salt = voterId + passcode;
-    const fakeNullifier = "0x" + Array.from(salt).reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 1e16, 17).toString(16).padStart(16, '0') + "a9b8c7d6e5f4";
-    setDerivedNullifier(fakeNullifier);
+    setCryptoError(null);
+    setIsDeriving(true);
 
-    // ANTI-DOUBLE-VOTING CHECK
-    const isNullifierUsed = usedNullifiers[fakeNullifier];
-    const isVoterIdUsed = usedVoterIds[voterId];
+    try {
+      const salt = `${trimmedVoterId}:${passcode}`;
+      const hashHex = await sha256Hex(salt);
+      if (!isMountedRef.current) return;
 
-    if (isNullifierUsed || isVoterIdUsed) {
-      const record = isNullifierUsed || isVoterIdUsed;
-      setDoubleVoteError({
-        message: `Voter ID "${voterId}" (or ZK-Nullifier token) has ALREADY been consumed!`,
-        blockIndex: record.blockIndex,
-        timestamp: record.timestamp
-      });
+      const nullifierHex = `0x${hashHex.slice(0, 32)}`;
+      setDerivedNullifier(nullifierHex);
+
+      // ANTI-DOUBLE-VOTING CHECK
+      const isNullifierUsed = usedNullifiers[nullifierHex];
+      const isVoterIdUsed = usedVoterIds[trimmedVoterId];
+
+      if (isNullifierUsed || isVoterIdUsed) {
+        const record = isNullifierUsed || isVoterIdUsed;
+        setDoubleVoteError({
+          message: `Voter ID "${trimmedVoterId}" (or ZK-Nullifier token) has ALREADY been consumed!`,
+          blockIndex: record.blockIndex,
+          timestamp: record.timestamp
+        });
+      }
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setDerivedNullifier("");
+      setCryptoError(err?.message || "Failed to derive cryptographic nullifier.");
+    } finally {
+      if (isMountedRef.current) setIsDeriving(false);
     }
   };
 
-  const handleCastVote = () => {
-    if (!selectedCandidate || !derivedNullifier || doubleVoteError) return;
+  const handleCastVote = async () => {
+    const trimmedVoterId = voterId.trim();
+    if (!selectedCandidate || !derivedNullifier || doubleVoteError || isSubmitting) return;
     setIsSubmitting(true);
+    setCryptoError(null);
 
-    setTimeout(() => {
-      const fakeReceipt = "0xrcpt_" + Math.random().toString(36).substring(2, 12) + Math.random().toString(36).substring(2, 12);
-      setReceiptHash(fakeReceipt);
-      setIsSubmitting(false);
-      setStep(3);
-
-      if (onVoteSuccess) {
-        onVoteSuccess({
-          receiptHash: fakeReceipt,
-          candidate: selectedCandidate,
-          nullifier: derivedNullifier,
-          voterId: voterId
-        });
+    try {
+      const nonceBytes = new Uint8Array(16);
+      if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
+        globalThis.crypto.getRandomValues(nonceBytes);
       }
-    }, 1000);
+      const nonceHex = Array.from(nonceBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      const receiptDigest = await sha256Hex(`${derivedNullifier}:${selectedCandidate.id}:${Date.now()}:${nonceHex}`);
+      const nextReceipt = `0xrcpt_${receiptDigest.slice(0, 24)}`;
+
+      if (!isMountedRef.current) return;
+      if (castTimerRef.current) clearTimeout(castTimerRef.current);
+
+      castTimerRef.current = setTimeout(() => {
+        castTimerRef.current = null;
+        if (!isMountedRef.current) return;
+        setReceiptHash(nextReceipt);
+        setIsSubmitting(false);
+        setStep(3);
+
+        if (onVoteSuccess) {
+          onVoteSuccess({
+            receiptHash: nextReceipt,
+            candidate: selectedCandidate,
+            nullifier: derivedNullifier,
+            voterId: trimmedVoterId
+          });
+        }
+      }, 1000);
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setIsSubmitting(false);
+      setCryptoError(err?.message || "Unable to seal ballot cryptographically.");
+    }
   };
 
   const handleCopyReceipt = () => {
-    navigator.clipboard.writeText(receiptHash);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (!navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(receiptHash).then(() => {
+      if (!isMountedRef.current) return;
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        if (isMountedRef.current) setCopied(false);
+      }, 2000);
+    }).catch(() => {});
   };
 
   const handleCastAnotherVote = () => {
@@ -157,13 +230,14 @@ export default function VotingModal({
                   <div className="flex justify-between items-center mb-1">
                     <label className="text-xs font-mono text-slate-300 block">National Voter ID / Student Reg No</label>
                     <div className="flex gap-4 items-center">
-                      {lastUsedVoterId && voterId !== lastUsedVoterId && (
+                      {lastUsedVoterId && voterId.trim() !== lastUsedVoterId && (
                         <button
                           type="button"
                           onClick={() => {
                             setVoterId(lastUsedVoterId);
                             setPasscode('CyberPasscode#SamePass');
                             setDoubleVoteError(null);
+                            setCryptoError(null);
                             setDerivedNullifier('');
                           }}
                           className="text-[11px] font-mono text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
@@ -209,13 +283,20 @@ export default function VotingModal({
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    className="flex-1 py-3 rounded-xl font-heading font-semibold text-sm text-black bg-gradient-to-r from-cyan-400 to-teal-300 flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-cyan-500/20"
+                    disabled={isDeriving}
+                    className="flex-1 py-3 rounded-xl font-heading font-semibold text-sm text-black bg-gradient-to-r from-cyan-400 to-teal-300 flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-cyan-500/20 disabled:opacity-50"
                   >
                     <Key className="w-4 h-4" />
-                    <span>Derive ZK-Nullifier Token</span>
+                    <span>{isDeriving ? 'Computing SHA-256 Nullifier...' : 'Derive ZK-Nullifier Token'}</span>
                   </button>
                 </div>
               </form>
+
+              {cryptoError && (
+                <div role="alert" className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/50 text-xs font-mono text-rose-300">
+                  {cryptoError}
+                </div>
+              )}
 
               {/* DOUBLE-VOTE SECURITY ALERT REJECTION */}
               {doubleVoteError && (
@@ -355,8 +436,8 @@ export default function VotingModal({
                       onOpenCertificate({
                         receiptHash: receiptHash,
                         nullifier: derivedNullifier,
-                        voterId: voterId,
-                        blockIndex: 892141
+                        voterId: voterId.trim(),
+                        blockIndex: currentBlockIndex
                       });
                     }}
                     className="py-3 px-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-heading font-semibold text-xs hover:bg-emerald-500/30 flex items-center justify-center gap-1.5 cursor-pointer"

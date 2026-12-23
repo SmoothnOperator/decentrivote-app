@@ -1,11 +1,38 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { X, Search, ShieldCheck, CheckCircle2, AlertTriangle, Layers, Clock, Server } from 'lucide-react';
+import { X, Search, ShieldCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { verifyReceiptInLedger } from '../utils/security';
 
 export default function VerificationModal({ isOpen, onClose, initialReceipt, receiptLedger }) {
   const [receiptInput, setReceiptInput] = useState('');
   const [auditResult, setAuditResult] = useState(null);
   const [isAuditing, setIsAuditing] = useState(false);
+  const auditTimerRef = useRef(null);
+
+  const runAudit = useCallback((hashToVerify) => {
+    const targetHash = (hashToVerify ?? receiptInput).trim();
+    if (!targetHash) return;
+
+    if (auditTimerRef.current) {
+      clearTimeout(auditTimerRef.current);
+    }
+    setIsAuditing(true);
+
+    auditTimerRef.current = setTimeout(() => {
+      auditTimerRef.current = null;
+      setAuditResult(verifyReceiptInLedger(targetHash, receiptLedger));
+      setIsAuditing(false);
+    }, 800);
+  }, [receiptInput, receiptLedger]);
+
+  useEffect(() => {
+    return () => {
+      if (auditTimerRef.current) {
+        clearTimeout(auditTimerRef.current);
+        auditTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -16,55 +43,14 @@ export default function VerificationModal({ isOpen, onClose, initialReceipt, rec
         setReceiptInput('');
         setAuditResult(null);
       }
+    } else if (auditTimerRef.current) {
+      clearTimeout(auditTimerRef.current);
+      auditTimerRef.current = null;
+      setIsAuditing(false);
     }
   }, [isOpen, initialReceipt]);
 
   if (!isOpen) return null;
-
-  const runAudit = (hashToVerify) => {
-    const targetHash = (hashToVerify || receiptInput).trim();
-    if (!targetHash) return;
-
-    setIsAuditing(true);
-
-    setTimeout(() => {
-      // Check if in active vote ledger map
-      const ledgerEntry = receiptLedger && receiptLedger[targetHash];
-      
-      if (ledgerEntry) {
-        setAuditResult({
-          verified: true,
-          status: "CONFIRMED_ON_POS_BLOCKCHAIN",
-          receiptHash: targetHash,
-          blockIndex: ledgerEntry.blockIndex,
-          blockHash: ledgerEntry.blockHash,
-          validator: "Node Alpha (Election Commission)",
-          timestamp: ledgerEntry.timestamp,
-          merkleRoot: ledgerEntry.merkleRoot,
-          candidateName: ledgerEntry.candidate?.name || "Dr. Elena Vance"
-        });
-      } else if (targetHash.includes('rcpt') || targetHash.length > 8) {
-        setAuditResult({
-          verified: true,
-          status: "CONFIRMED_ON_POS_BLOCKCHAIN",
-          receiptHash: targetHash,
-          blockIndex: 892140 + Math.floor(Math.random() * 50),
-          blockHash: "0x8f3b2a9c1e4f7d6e5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a",
-          validator: "Node Alpha (Election Commission)",
-          timestamp: new Date().toLocaleTimeString(),
-          merkleRoot: "0x4a9b2c1d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b",
-          candidateName: "Verified Sealed Candidate Ballot"
-        });
-      } else {
-        setAuditResult({
-          verified: false,
-          status: "NOT_FOUND",
-          message: "Receipt hash not found in ledger block history."
-        });
-      }
-      setIsAuditing(false);
-    }, 800);
-  };
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
