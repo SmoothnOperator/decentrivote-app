@@ -76,7 +76,7 @@ export default function VerificationModal({ isOpen, onClose, initialReceipt, rec
               <p className="text-xs font-mono text-slate-400">Zero-Knowledge Ballot Inclusion Verifier</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+          <button onClick={onClose} aria-label="Close verification modal" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -95,7 +95,7 @@ export default function VerificationModal({ isOpen, onClose, initialReceipt, rec
                   className="w-full pl-4 pr-10 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:border-violet-400 outline-none"
                   required
                 />
-                <button type="submit" className="absolute right-2 top-2 p-1.5 rounded-lg bg-violet-500 text-white hover:bg-violet-600 cursor-pointer">
+                <button type="submit" aria-label="Search receipt hash" className="absolute right-2 top-2 p-1.5 rounded-lg bg-violet-500 text-white hover:bg-violet-600 cursor-pointer">
                   <Search className="w-4 h-4" />
                 </button>
               </div>
