@@ -118,7 +118,7 @@ export default function BlockExplorerModal({ isOpen, onClose }) {
               <p className="text-xs font-mono text-slate-400">Real-Time Proof-of-Stake Block Ledger & Mempool Stream</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
+          <button onClick={onClose} aria-label="Close block explorer" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -288,7 +288,7 @@ export default function BlockExplorerModal({ isOpen, onClose }) {
                 <span className="text-cyan-400 font-bold flex items-center gap-2">
                   <FileText className="w-4 h-4" /> Payload Inspection Inspector
                 </span>
-                <button onClick={() => setSelectedItem(null)} className="text-slate-400 hover:text-white">
+                <button onClick={() => setSelectedItem(null)} aria-label="Close payload inspector" className="text-slate-400 hover:text-white">
                   <X className="w-4 h-4" />
                 </button>
               </div>

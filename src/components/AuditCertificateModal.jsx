@@ -230,7 +230,7 @@ export default function AuditCertificateModal({ isOpen, onClose, receiptData }) 
               <p className="text-xs font-mono text-slate-400">Verifiable 1-Page Proof Document</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
+          <button onClick={onClose} aria-label="Close audit certificate" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>

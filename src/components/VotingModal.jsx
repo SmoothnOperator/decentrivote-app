@@ -202,7 +202,7 @@ export default function VotingModal({
               <p className="text-xs font-mono text-slate-400">PoS Mainnet • Anti-Double Spend Protection Active</p>
             </div>
           </div>
-          <button onClick={handleClose} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+          <button onClick={handleClose} aria-label="Close voting booth" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -413,7 +413,7 @@ export default function VotingModal({
                 <span className="text-[11px] font-mono text-slate-400">Cryptographic Voter Receipt Hash:</span>
                 <div className="flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800 font-mono text-xs text-cyan-400">
                   <span className="truncate">{receiptHash}</span>
-                  <button onClick={handleCopyReceipt} className="p-1.5 hover:text-white text-slate-400 cursor-pointer">
+                  <button onClick={handleCopyReceipt} aria-label="Copy receipt hash" className="p-1.5 hover:text-white text-slate-400 cursor-pointer">
                     {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
